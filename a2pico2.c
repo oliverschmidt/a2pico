@@ -35,8 +35,6 @@ SOFTWARE.
 
 #include "a2pico.h"
 
-#define SM_SYNC   3
-
 // PIO1
 #define SM_DEVSEL 0
 #define SM_IOSEL  1

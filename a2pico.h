@@ -29,9 +29,12 @@ SOFTWARE.
 
 #include <hardware/pio.h>
 
+#define A2_PIO      pio0
+
 #define SM_ADDR     0
 #define SM_READ     1
 #define SM_WRITE    2
+#define SM_SYNC     3
 
 #if PICO_RP2350
 
@@ -48,22 +51,22 @@ SOFTWARE.
 void a2pico_init(void (*core1handler)(void));
 
 static __always_inline uint32_t a2pico_getaddr(void) {
-    while (pio0->fstat & (1u << (PIO_FSTAT_RXEMPTY_LSB + SM_ADDR))) {
+    while (A2_PIO->fstat & (1u << (PIO_FSTAT_RXEMPTY_LSB + SM_ADDR))) {
         tight_loop_contents();
     }
-    return pio0->rxf[SM_ADDR];
+    return A2_PIO->rxf[SM_ADDR];
 }
 
 static __always_inline uint32_t a2pico_getdata(void) {
     uint retry = 32;
-    while (pio0->fstat & (1u << (PIO_FSTAT_RXEMPTY_LSB + SM_WRITE)) && --retry) {
+    while (A2_PIO->fstat & (1u << (PIO_FSTAT_RXEMPTY_LSB + SM_WRITE)) && --retry) {
         tight_loop_contents();
     }
-    return pio0->rxf[SM_WRITE];
+    return A2_PIO->rxf[SM_WRITE];
 }
 
 static __always_inline void a2pico_putdata(uint32_t data) {
-    pio0->txf[SM_READ] = data;
+    A2_PIO->txf[SM_READ] = data;
 }
 
 static __always_inline void a2pico_irq(bool assert) {
