@@ -58,7 +58,7 @@ static __always_inline uint32_t a2pico_getaddr(void) {
 }
 
 static __always_inline uint32_t a2pico_getdata(void) {
-    uint retry = 32;
+    uint retry = 100;
     while (A2_PIO->fstat & (1u << (PIO_FSTAT_RXEMPTY_LSB + SM_WRITE)) && --retry) {
         tight_loop_contents();
     }
