@@ -29,6 +29,12 @@ SOFTWARE.
 #include <hardware/sync.h>
 #include <hardware/flash.h>
 
+#if PICO_RP2350
+#include "a2pico2.pio.h"
+#else
+#include "a2pico1.pio.h"
+#endif
+
 #include "a2pico.h"
 
 #if PICO_RP2350
@@ -53,6 +59,39 @@ struct flash {
 };
 
 static_assert(sizeof(struct flash) <= FLASH_PAGE_SIZE, "struct flash too big");
+
+static void(*a2_synchandler)(void);
+
+static void a2_sync(void) {
+    a2_synchandler();
+    pio_interrupt_clear(pio0, 0);
+}
+
+void a2pico_synchandler(void(*handler)(void), uint32_t counter) {
+    static int           offset = -1;
+    static pio_sm_config config;
+
+    if (offset < 0) {
+        offset = pio_add_program(pio0, &sync_program);
+        config = sync_program_get_default_config(offset);
+        pio_set_irq0_source_enabled(pio0, pis_interrupt0, true);
+        irq_set_exclusive_handler(PIO0_IRQ_0, a2_sync);
+    }
+
+    pio_sm_set_enabled(pio0, SM_SYNC, false);
+    irq_set_enabled(PIO0_IRQ_0, false);
+    pio_interrupt_clear(pio0, 0);
+
+    a2_synchandler = handler;
+
+    if (handler != NULL) {
+        pio_sm_init(pio0, SM_SYNC, offset, &config);
+        pio_sm_put(pio0, SM_SYNC, counter - 1);
+
+        irq_set_enabled(PIO0_IRQ_0, true);
+        pio_sm_set_enabled(pio0, SM_SYNC, true);
+    }
+}
 
 bool __no_inline_not_in_flash_func(a2pico_save_wifi_credentials)(const char *ssid,
                                                                  const char *passwd) {
