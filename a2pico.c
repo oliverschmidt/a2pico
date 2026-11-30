@@ -82,13 +82,15 @@ void a2pico_synchandler(void(*handler)(void), uint32_t counter) {
     irq_set_enabled(PIO0_IRQ_0, false);
     pio_interrupt_clear(pio0, 0);
 
-    a2_synchandler = handler;
-
-    if (handler != NULL) {
+    if (counter) {
         pio_sm_init(pio0, SM_SYNC, offset, &config);
         pio_sm_put(pio0, SM_SYNC, counter - 1);
 
-        irq_set_enabled(PIO0_IRQ_0, true);
+        if (handler != NULL) { 
+            a2_synchandler = handler;
+            irq_set_enabled(PIO0_IRQ_0, true);
+        }
+        
         pio_sm_set_enabled(pio0, SM_SYNC, true);
     }
 }
