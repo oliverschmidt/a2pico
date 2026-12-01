@@ -58,6 +58,7 @@ A2Pico is about Apple II peripheral cards based on the [Raspberry Pi Pico](https
 | Brutal Timer      | https://github.com/oliverschmidt/brutal-timer          |              |              |               |
 | Bad Apple !!gs    | https://github.com/oliverschmidt/bad-apple-iigs        | required     |              |               |
 | A2Pico Demo       | https://github.com/oliverschmidt/a2pico/tree/main/demo |              |              |               |
+| Wireless Keyboard | https://github.com/shunkita/a2picoKBD                  |              | required     |               |
 
 ### Flashing of a Firmware
 
