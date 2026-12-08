@@ -53,6 +53,8 @@ A2Pico is about Apple II peripheral cards based on the [Raspberry Pi Pico](https
 | Appli-Card        | https://github.com/oliverschmidt/appli-card            |              |              |               |
 | Super Serial Card | https://github.com/oliverschmidt/super-serial-card     |              |              |               |
 | Mockingboard      | https://github.com/shunkita/a2picoMb                   |              | required     |               |
+| AFP over WiFi     |https://github.com/shunkita/a2picoAFP                   |              | required     |               |
+| AFP over Ethernet |https://github.com/shunkita/a2picoAFP                   |              |              | required      |
 | Apple2-IO-RPi     | https://github.com/oliverschmidt/Apple2-IO-RPi         |              |              |               |
 | Apple II Pi       | https://github.com/oliverschmidt/apple2pi              |              |              |               |
 | Brutal Timer      | https://github.com/oliverschmidt/brutal-timer          |              |              |               |
