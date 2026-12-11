@@ -29,11 +29,16 @@ SOFTWARE.
 #include <hardware/clocks.h>
 #include <hardware/flash.h>
 #include <hardware/structs/busctrl.h>
+#include <hardware/structs/powman.h>
 #include <hardware/structs/sysinfo.h>
+#include <hardware/structs/watchdog.h>
 
 #include "a2pico2.pio.h"
 
 #include "a2pico.h"
+
+#define A2_RADIO_SCRATCH 7          // POWMAN SCRATCH7: the W check's power-on answer
+#define A2_RADIO_TAG     0xA200u
 
 // PIO1
 #define SM_DEVSEL 0
@@ -117,7 +122,36 @@ void a2pico_init(void (*core1handler)(void)) {
             gpio_set_input_enabled(29, false);
 
             adc_select_input(3);
-            a2_radio = adc_read() < 500;
+
+            // On a W, GPIO29 only reads VSYS/3 while GPIO25 (the radio's SPI CS) is high. With GPIO25
+            // low it reads about 0 right after a power-on, but 2000-3000 once the board has been
+            // running, so after a warm restart (watchdog, or BOOTSEL by 1200 baud) a W looked like a
+            // board without the radio, and got the wrong PIO programs: the first read the card
+            // served then kept D0-D7 driven and stopped the Apple II.
+            //
+            // So the check is made at power-on, where it is reliable, and its answer is kept in a
+            // POWMAN scratch register, which survives every reset except power-on and brown-out.
+            uint32_t saved = powman_hw->scratch[A2_RADIO_SCRATCH] & 0xFFFFu;
+            if ((saved & 0xFF00u) == A2_RADIO_TAG) {
+                a2_radio = saved & 1u;
+            } else {
+                if (watchdog_hw->reason == 0) {     // power-on: GPIO29 still reads about 0 on a W
+                    a2_radio = adc_read() < 500;
+                } else {                            // warm, with nothing saved (first boot of this
+                    gpio_init(25);                  // firmware after an update in place): see
+                    gpio_set_dir(25, GPIO_OUT);     // whether GPIO25 switches VSYS/3 onto GPIO29
+                    gpio_put(25, false);
+                    busy_wait_us(1000);
+                    uint16_t cs_low = adc_read();
+                    gpio_put(25, true);
+                    busy_wait_us(1000);
+                    uint16_t cs_high = adc_read();
+                    gpio_put(25, false);
+                    gpio_deinit(25);
+                    a2_radio = cs_high > cs_low + 250;
+                }
+                powman_hw->scratch[A2_RADIO_SCRATCH] = POWMAN_PASSWORD_BITS | A2_RADIO_TAG | (a2_radio ? 1u : 0u);
+            }
         } else {
             a2_radio = false;
         }
