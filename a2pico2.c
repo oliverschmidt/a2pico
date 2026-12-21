@@ -107,7 +107,14 @@ void a2pico_init(void (*core1handler)(void)) {
 
     a2_lite = sysinfo_hw->package_sel & 0b1;  // QFN-60
     if (a2_lite) {
-        if (flash_capacity() == 0x16) {  // JEDEC Capacity ID == 4 MB
+        uint8_t capacity = flash_capacity();  // JEDEC Capacity ID
+        if (capacity == 0x15) {  // 2 MB: third-party W module, radio is fitted
+            // Those modules read a VSYS/3-like ADC3 value (1864...1964 measured)
+            // instead of the documented near-0 V, so the probe below would
+            // misreport them as non-W.
+            a2_radio = true;
+        } else if (capacity == 0x16) {  // 4 MB
+            // Upstream branch, unchanged:
             // 'Connecting to the Internet with Raspberry Pi Pico W-series.'
             //     section 'Which hardware am I running on?'
             //
