@@ -106,6 +106,25 @@ static uint8_t __no_inline_not_in_flash_func(flash_capacity)(void) {
     return rxbuf[3];
 }
 
+// How much higher GPIO29 reads with GPIO25 high than low: about 900 on a W, 0 without the radio. Single
+// readings on a W vary by 500, so average many; high and low take turns, beginning and ending with low, so
+// that a supply still rising at power-on doesn't look like a step.
+static int radio_step(void) {
+    int sum[2] = {};
+    gpio_init(25);
+    gpio_set_dir(25, GPIO_OUT);
+    for (int i = 0; i < 9; i++) {
+        gpio_put(25, i & 1);
+        busy_wait_us(500);
+        for (int n = 0; n < 16; n++) {
+            sum[i & 1] += adc_read();
+        }
+    }
+    gpio_put(25, false);
+    gpio_deinit(25);
+    return sum[1] / (4 * 16) - sum[0] / (5 * 16);
+}
+
 void a2pico_init(void (*core1handler)(void)) {
     set_sys_clock_khz(200000, false);
     adc_init();
@@ -129,27 +148,17 @@ void a2pico_init(void (*core1handler)(void)) {
             // board without the radio, and got the wrong PIO programs: the first read the card
             // served then kept D0-D7 driven and stopped the Apple II.
             //
-            // So the check is made at power-on, where it is reliable, and its answer is kept in a
-            // POWMAN scratch register, which survives every reset except power-on and brown-out.
+            // So the check is made at power-on and its answer is kept in a POWMAN scratch register,
+            // which survives every reset except power-on and brown-out. "About 0" lasts only a few
+            // milliseconds: firmware that starts later (the boot ROM checking a partition table) read
+            // about 2000 at power-on too. So either sign of a W counts.
             uint32_t saved = powman_hw->scratch[A2_RADIO_SCRATCH] & 0xFFFFu;
             if ((saved & 0xFF00u) == A2_RADIO_TAG) {
                 a2_radio = saved & 1u;
             } else {
-                if (watchdog_hw->reason == 0) {     // power-on: GPIO29 still reads about 0 on a W
-                    a2_radio = adc_read() < 500;
-                } else {                            // warm, with nothing saved (first boot of this
-                    gpio_init(25);                  // firmware after an update in place): see
-                    gpio_set_dir(25, GPIO_OUT);     // whether GPIO25 switches VSYS/3 onto GPIO29
-                    gpio_put(25, false);
-                    busy_wait_us(1000);
-                    uint16_t cs_low = adc_read();
-                    gpio_put(25, true);
-                    busy_wait_us(1000);
-                    uint16_t cs_high = adc_read();
-                    gpio_put(25, false);
-                    gpio_deinit(25);
-                    a2_radio = cs_high > cs_low + 250;
-                }
+                // about 0 on a W straight after a power-on; later, or warm with nothing saved: see
+                // whether GPIO25 switches VSYS/3 onto GPIO29
+                a2_radio = adc_read() < 500 || radio_step() > 300;
                 powman_hw->scratch[A2_RADIO_SCRATCH] = POWMAN_PASSWORD_BITS | A2_RADIO_TAG | (a2_radio ? 1u : 0u);
             }
         } else {
